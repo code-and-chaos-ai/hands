@@ -280,6 +280,27 @@ for t10 in (7, 8):
     hd10.append(f"join:{t10}" not in H10.consent.session)
 res["HD10"] = all(hd10) and calls10.count("tabs.join") == 2
 
+# HD11: with several Claude app windows, the door reads the one whose tree shows the app's own controls, never an
+# empty one listed first; with one, that one; with none showing controls, the first
+class _W:
+    def __init__(self, i):
+        self.id, self.exe = i, r"C:\Apps\Claude\claude.exe"
+orig11 = (claude_door.win.top_windows, claude_door._app_controls)
+try:
+    claude_door._app_controls = lambda h: {101: 0, 202: 7}.get(h, 0)
+    claude_door.win.top_windows = lambda: [_W(101), _W(202)]
+    two = claude_door._app_window() == 202
+    claude_door.win.top_windows = lambda: [_W(202), _W(101)]
+    other_order = claude_door._app_window() == 202
+    claude_door.win.top_windows = lambda: [_W(101)]
+    one = claude_door._app_window() == 101
+    claude_door._app_controls = lambda h: 0
+    claude_door.win.top_windows = lambda: [_W(303), _W(101)]
+    blank = claude_door._app_window() == 303
+    res["HD11"] = two and other_order and one and blank
+finally:
+    claude_door.win.top_windows, claude_door._app_controls = orig11
+
 for k, v in res.items():
     print(f"{k}: {'PASS' if v else 'FAIL'}")
 print("SUMMARY " + " ".join(f"{k}:{'PASS' if v else 'FAIL'}" for k, v in res.items()))

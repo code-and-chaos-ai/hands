@@ -40,11 +40,35 @@ def _notify(cmd: list[str], msg: str) -> bool:
         return False
 
 
+def _app_controls(h: int) -> int:
+    """How many of the app's own controls this window's tree shows (the sidebar rows' More-options buttons, the Session
+    rail, New); 0 = a window whose content is not there."""
+    n = [0]
+
+    def walk(c, d=0):
+        for ch in c.GetChildren():
+            name = (ch.Name or "").strip()
+            if ch.ControlTypeName == "ButtonControl" and (name.startswith("More options for ") or name in ("Session rail", "New")):
+                n[0] += 1
+            if d < 45:
+                walk(ch, d + 1)
+    try:
+        walk(auto.ControlFromHandle(h))
+    except Exception:
+        return 0
+    return n[0]
+
+
 def _app_window() -> int:
+    """The app's window. The app can hold more than one top-level window, one of them empty (a tree of bare panes):
+    reading that one finds no controls. With several, the one whose tree shows the app's own controls is the app;
+    with none showing any, the first."""
     ws = [w for w in win.top_windows() if os.path.basename(w.exe).lower() == "claude.exe"]
     if not ws:
         raise HandsError("The Claude app isn't open (no claude.exe window).")
-    return ws[0].id
+    if len(ws) == 1:
+        return ws[0].id
+    return max((_app_controls(w.id), -i, w.id) for i, w in enumerate(ws))[2]
 
 
 def _find(root, want: str) -> list:
