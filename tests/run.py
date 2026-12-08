@@ -18,7 +18,7 @@ SUITE = [  # (label, file, timeout s)
     ("door_test", "door_test.py", 180),
     ("k8_cursor", "k8_cursor.py", 120),
     ("slice1(A,F,G,H,I)", "slice1_test.py", 300),
-    ("policy(PW1-PW3)", "policy_test.py", 60),
+    ("policy(PW1-PW5)", "policy_test.py", 60),
     ("cleanup(CL0-CL2)", "cleanup_test.py", 120),
     ("join_desktop(DJ1-DJ8)", "join_desktop_test.py", 120),
     ("secrets(SC1-SC6)", "secrets_test.py", 120),

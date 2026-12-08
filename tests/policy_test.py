@@ -36,5 +36,40 @@ s_ok = "SECRET" not in notes
 ok &= s_ok
 print(f"PW3: {'PASS' if s_ok else 'FAIL'} — free-text scrub: {notes!r}")
 
-print("SUMMARY PW1:%s PW2:%s PW3:%s" % tuple("PASS" if x else "FAIL" for x in (h_ok, no_paths, s_ok)))
+def refused(exe, app, title, cls="X"):
+    try:
+        policy.check_denied(exe, app, title, cls)
+        return False
+    except policy.Denied:
+        return True
+
+
+# PW4: the credential tools Windows ships (the stored-passwords backup wizard, user accounts and their passwords, the
+# vault's own tool, certificates and keys, local security policy) are on the hard deny list by name
+tools = ["credwiz.exe", "netplwiz.exe", "vaultcmd.exe", "certmgr.exe", "certutil.exe", "cipher.exe", "manage-bde.exe",
+         "bdeunlock.exe", "lusrmgr.exe", "secpol.exe", "gpedit.exe"]
+t_ok = all(refused(rf"C:\Windows\System32\{t}", t, "anything") for t in tools)
+ok &= t_ok
+print(f"PW4: {'PASS' if t_ok else 'FAIL'} — credential tools refused by name: "
+      f"{[t for t in tools if not refused(rf'C:/Windows/System32/{t}', t, 'anything')] or 'all'}")
+
+# PW5: a credentials page a system host shows (Control Panel / Explorer) is refused by its title; a window that only
+# MENTIONS credentials in an ordinary program is not; a window whose whole title is the page's name always is; a window
+# whose program can't be named fails closed
+explorer = r"C:\Windows\explorer.exe"
+notepad = r"C:\Windows\System32\notepad.exe"
+cases = [
+    (refused(explorer, "explorer.exe", "Credential Manager", "CabinetWClass"), True),
+    (refused(explorer, "explorer.exe", "Windows Credentials - Control Panel", "CabinetWClass"), True),
+    (refused(explorer, "explorer.exe", "Downloads", "CabinetWClass"), False),
+    (refused(notepad, "notepad.exe", "notes on windows credentials.txt - Notepad", "Notepad"), False),
+    (refused(notepad, "notepad.exe", "Credential Manager", "Notepad"), True),
+    (refused("", "", "Web Credentials", "X"), True),
+]
+w_ok = all(got == want for got, want in cases)
+ok &= w_ok
+print(f"PW5: {'PASS' if w_ok else 'FAIL'} — the credentials-page title wall: {[c for c in cases if c[0] != c[1]] or 'all as meant'}")
+
+print("SUMMARY PW1:%s PW2:%s PW3:%s PW4:%s PW5:%s" % tuple("PASS" if x else "FAIL"
+                                                        for x in (h_ok, no_paths, s_ok, t_ok, w_ok)))
 sys.exit(0 if ok else 1)

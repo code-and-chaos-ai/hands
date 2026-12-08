@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import threading
 from pathlib import Path
 
@@ -18,8 +19,11 @@ DENY_EXES = {
     "windowsterminal.exe", "openconsole.exe", "conhost.exe", "cmd.exe", "powershell.exe", "pwsh.exe",
     "powershell_ise.exe", "mintty.exe", "bash.exe", "wsl.exe", "wt.exe", "alacritty.exe", "wezterm-gui.exe",
     "git-bash.exe", "ssh.exe", "putty.exe", "nu.exe", "kitty.exe", "hyper.exe", "tabby.exe",
-    # auth, elevation, lock, credentials
+    # auth, elevation, lock, credentials (the stored-passwords backup/restore wizard, user accounts and their
+    # passwords, the vault's own tool, certificates and keys)
     "consent.exe", "credentialuibroker.exe", "lockapp.exe", "logonui.exe", "useraccountcontrolsettings.exe",
+    "credwiz.exe", "netplwiz.exe", "vaultcmd.exe", "certmgr.exe", "certutil.exe", "cipher.exe", "manage-bde.exe",
+    "bdeunlock.exe", "lusrmgr.exe", "secpol.exe", "gpedit.exe",
     # security, process control
     "securityhealthui.exe", "securityhealthhost.exe", "msmpeng.exe", "mpcmdrun.exe", "taskmgr.exe",
     # password managers
@@ -98,6 +102,25 @@ def is_run_dialog(hwnd: int, exe: str, cls: str) -> bool:
         return True  # unsure about an explorer dialog: refuse
 
 
+# credential pages a general host (explorer.exe, Control Panel) shows: no exe name can refuse them, so their English
+# titles do; every look and every act re-reads the title, so walking into one from elsewhere is refused too.
+# Only a SYSTEM HOST's window is judged by these words, or a window whose whole title IS the page's name: a search
+# page or a note that merely mentions credentials is an ordinary window.
+DENY_TITLE = re.compile(r"(?i)credential manager|stored user ?names and passwords|windows credentials|web credentials")
+TITLE_HOSTS = {"explorer.exe", "control.exe", "rundll32.exe", "dllhost.exe", "systemsettings.exe",
+               "applicationframehost.exe", "mmc.exe", "credwiz.exe"}
+DENY_TITLE_EXACT = re.compile(r"(?i)^\s*(?:credential manager|stored user ?names and passwords|windows credentials"
+                              r"|web credentials)\s*$")
+
+
+def _title_host(exe: str) -> bool:
+    """A system host by file name or embedded name; a window whose program can't be named or read counts as one
+    (fails closed: the narrowing applies only to positively identified ordinary programs)."""
+    if not exe or not os.path.isfile(exe):
+        return True
+    return any(n in TITLE_HOSTS for n in (os.path.basename(exe).lower(), original_name(exe)) if n)
+
+
 def check_denied(exe: str, app: str, title: str, cls: str, hwnd: int = 0) -> None:
     base = _denied_exe(exe)
     if base:
@@ -107,6 +130,8 @@ def check_denied(exe: str, app: str, title: str, cls: str, hwnd: int = 0) -> Non
         raise Denied(f"I never drive {app}: hard deny list.")
     if hwnd and is_run_dialog(hwnd, exe, cls):
         raise Denied("I never use the Run dialog.")
+    if title and (DENY_TITLE_EXACT.search(title) or (DENY_TITLE.search(title) and _title_host(exe))):
+        raise Denied(f"I never drive a credentials page ({title[:60]!r}): hard deny list.")
 
 
 def consent_key(exe: str, app: str) -> str:

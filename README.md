@@ -146,8 +146,11 @@ when you press Stop (which nudges nobody). The first in line is nudged by its ex
   bar stops both desktop and browser; the agent resumes only by looking again.
 - **Consent per app and per site**, stored in `state\consent.json` ("Always") or kept for the session ("Once").
 - **Hard deny list** (no consent can open it): terminals and shells, the Run dialog, UAC / credential / lock
-  screens, Windows Security, password managers (by host in the browser), registry and management consoles, other
-  agent hosts, and browser-internal pages. The Windows key is never pressed.
+  screens, Windows' own credential tools (the stored-passwords backup wizard, user accounts, the vault and
+  certificate tools, local security policy), credentials pages opened inside Control Panel or Explorer (refused by
+  their window titles), Windows Security, password managers (by host in the browser), registry and management
+  consoles, other agent hosts, and browser-internal pages. A renamed copy of a denied program is still refused (its
+  embedded original name is read). The Windows key is never pressed.
 - **Host-app door**: the one exception to the agent host being denied is a narrow, optional door
   (`hands_claude_app`) that can only turn a session's Remote Control switch on or press New, and reports every use
   through `notify_cmd`.
@@ -191,6 +194,8 @@ Test switches only work together with `HANDS_TEST_HOOKS=1`: `HANDS_TEST_ALLOW=<k
 opens, `HANDS_PROOF=1` makes the overlay visible to screenshots. Never set them in normal use.
 
 ## Security notes
+
+**8 December 2026.** Windows ships tools that show, back up or export stored credentials (the "Stored User Names and Passwords" wizard `credwiz`, `netplwiz`, `vaultcmd`, the certificate managers, `certutil`, `cipher`, BitLocker's tools, local users and groups, security and group policy), and Credential Manager can also be reached inside Control Panel or Explorer, which are not on the deny list. An agent given consent for one of those could reach saved credentials. Fixed in the commit that adds this note: those tools are on the hard deny list by name (a renamed copy is still refused), and a credentials page is refused by its window title on every look and action when a system host shows it, or anywhere its whole title is the page's name. Known limit: the title check reads English titles only. On Windows in another language, add your language's page titles to `DENY_TITLE` and `DENY_TITLE_EXACT` in `engine/policy.py`.
 
 **18 November 2026.** In a whole-screen screenshot, a secret shown in large text (about 26 px letters and up) could reach the agent without being blacked out, about one time in seven in our tests. Fixed in the commit that adds this note. Window and browser looks were not affected: they hide secrets from the exact text, not from pixels. Known limits that remain: a random string of 24 to 32 characters with no label next to it, and the last line of a key that wraps over several lines in large text.
 
