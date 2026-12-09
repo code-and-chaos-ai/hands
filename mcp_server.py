@@ -88,6 +88,24 @@ def _glow_off() -> None:
         POOL.submit(lambda: h.ov.alive and h.ov.idle())
 
 
+def _clear_if_not_holder() -> None:
+    """Not holding the hands = nothing of mine belongs on the person's screen: the glow AND any frame or pill go. A
+    frame can outlive its glow, and a frame left up stays up as long as the window it frames is open, so this runs
+    every sweep whether or not the glow is remembered as on. The holder is read inside the one-worker POOL, after any
+    'on' already queued, so a session that just took the hands is never blanked."""
+    h = _state.get("hands")
+    if h is None or not h.use_overlay:
+        return
+
+    def job():
+        if not _bouncer()._is_me(_bouncer().status().get("holder")):
+            _state.pop("glow", None)
+            if h.ov.alive:
+                h.ov.idle()
+
+    POOL.submit(job)
+
+
 async def _run(fn, *a, free: bool = False, purpose: str = "", **k):
     if not free:
         await _gate(purpose or sys._getframe(1).f_code.co_name)
@@ -437,9 +455,8 @@ def _sweeper() -> None:
             try:
                 _bouncer().sweep()
                 POOL.submit(her_stop_check)
-                # the hands went back (silence, her Stop, another session): my glow goes with them
-                if _state.get("glow") and not _bouncer()._is_me(_bouncer().status().get("holder")):
-                    _glow_off()
+                # the hands went back (silence, her Stop, another session): my glow and any frame go with them
+                _clear_if_not_holder()
             except Exception:
                 pass
     threading.Thread(target=loop, name="bouncer-sweep", daemon=True).start()

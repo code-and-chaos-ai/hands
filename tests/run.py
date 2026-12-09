@@ -20,6 +20,7 @@ SUITE = [  # (label, file, timeout s)
     ("slice1(A,F,G,H,I)", "slice1_test.py", 300),
     ("policy(PW1-PW5)", "policy_test.py", 60),
     ("cleanup(CL0-CL2)", "cleanup_test.py", 120),
+    ("clear(NH1-NH4)", "clear_test.py", 60),
     ("join_desktop(DJ1-DJ8)", "join_desktop_test.py", 120),
     ("secrets(SC1-SC6)", "secrets_test.py", 120),
     ("glow(GL1-GL3)", "glow_test.py", 60),
